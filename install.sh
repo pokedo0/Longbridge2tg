@@ -25,6 +25,11 @@ if ! command -v python3 &>/dev/null; then
     exit 1
 fi
 
+if ! python3 -c "import venv, ensurepip" &>/dev/null; then
+    echo "未检测到 python3-venv/ensurepip，正在自动安装 python3-venv..."
+    apt-get update && apt-get install -y python3-venv
+fi
+
 # longbridge SDK 的 Linux wheel 要求 glibc >= 2.39（Debian 13 / Ubuntu 24.04+）。
 GLIBC_VERSION=$(ldd --version | head -1 | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+\.[0-9]+$/) {print $i; exit}}')
 GLIBC_MAJOR=${GLIBC_VERSION%%.*}
@@ -41,10 +46,18 @@ if [ ! -f "${APP_DIR}/config.yaml" ] && [ ! -f "${CONFIG_FILE}" ]; then
 fi
 
 echo "创建 Python 虚拟环境..."
-if [ ! -d "${VENV_DIR}" ]; then
-    python3 -m venv "${VENV_DIR}"
+if [ ! -x "${VENV_DIR}/bin/pip" ]; then
+    if [ -d "${VENV_DIR}" ]; then
+        echo "检测到不完整的 .venv，正在清理并重建..."
+        rm -rf "${VENV_DIR}"
+    fi
+    if ! python3 -m venv "${VENV_DIR}"; then
+        echo "创建虚拟环境失败，正在清理残留目录..."
+        rm -rf "${VENV_DIR}"
+        exit 1
+    fi
 else
-    echo "已存在 .venv，跳过创建"
+    echo "已存在完整的 .venv，跳过创建"
 fi
 
 echo "安装依赖..."
